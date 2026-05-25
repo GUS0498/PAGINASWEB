@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WebCraft — Sistema de Pedidos</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --surface2: #1c1c28;
+    --border: #2a2a3d;
+    --accent: #6c63ff;
+    --accent2: #ff6584;
+    --accent3: #43e97b;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --admin-color: #ff6584;
+    --user-color: #6c63ff;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  h1,h2,h3,h4 { font-family: 'Syne', sans-serif; }
+
+  /* ── LANDING ── */
+  #landing {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    padding: 2rem;
+  }
+  .bg-mesh {
+    position: absolute; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 20%, rgba(108,99,255,.25) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 50% at 80% 80%, rgba(255,101,132,.2) 0%, transparent 55%),
+      radial-gradient(ellipse 40% 40% at 50% 50%, rgba(67,233,123,.1) 0%, transparent 50%);
+    animation: meshPulse 8s ease-in-out infinite alternate;
+  }
+  @keyframes meshPulse {
+    from { opacity:.7; } to { opacity:1; }
+  }
+  .grain {
+    position: absolute; inset: 0; z-index: 0; opacity:.04;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+    background-size: 200px;
+  }
+  .landing-inner { position:relative; z-index:1; text-align:center; max-width:700px; }
+  .logo-mark {
+    display: inline-flex; align-items:center; gap:.5rem;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    font-family:'Syne',sans-serif; font-size:2.2rem; font-weight:800;
+    letter-spacing:-1px; margin-bottom:1rem;
+  }
+  .landing-title {
+    font-size:clamp(2rem,6vw,4rem); font-weight:800; line-height:1.1;
+    margin-bottom:1rem; letter-spacing:-2px;
+  }
+  .landing-title span {
+    background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3));
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  }
+  .landing-sub { font-size:1.1rem; color:var(--muted); margin-bottom:3rem; line-height:1.6; }
+  .landing-cards {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;
+    max-width: 560px; margin: 0 auto;
+  }
+  .portal-card {
+    background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: 20px; padding: 2rem 1.5rem;
+    cursor: pointer; transition: all .3s;
+    text-align: center;
+  }
+  .portal-card:hover { transform: translateY(-4px); border-color: var(--accent); }
+  .portal-card.admin { border-color: rgba(255,101,132,.3); }
+  .portal-card.admin:hover { border-color: var(--admin-color); box-shadow:0 8px 40px rgba(255,101,132,.2); }
+  .portal-card.user { border-color: rgba(108,99,255,.3); }
+  .portal-card.user:hover { border-color: var(--user-color); box-shadow:0 8px 40px rgba(108,99,255,.2); }
+  .portal-icon { font-size:3rem; margin-bottom:1rem; display:block; }
+  .portal-card h3 { font-size:1.3rem; font-weight:700; margin-bottom:.5rem; }
+  .portal-card p { font-size:.85rem; color:var(--muted); }
+  .portal-card.admin h3 { color: var(--admin-color); }
+  .portal-card.user h3 { color: var(--user-color); }
+
+  /* ── VIEWS ── */
+  .view { display:none; min-height:100vh; }
+  .view.active { display:block; }
+
+  /* ── AUTH FORMS ── */
+  .auth-container {
+    min-height: 100vh; display:flex; align-items:center; justify-content:center;
+    padding: 2rem; position:relative; overflow:hidden;
+  }
+  .auth-box {
+    background: var(--surface); border:1.5px solid var(--border);
+    border-radius:24px; padding:2.5rem; width:100%; max-width:440px;
+    position:relative; z-index:1;
+    box-shadow: 0 24px 80px rgba(0,0,0,.5);
+  }
+  .auth-box h2 { font-size:1.6rem; font-weight:800; margin-bottom:.4rem; }
+  .auth-box .sub { color:var(--muted); font-size:.9rem; margin-bottom:2rem; }
+  .auth-tabs { display:flex; gap:.4rem; margin-bottom:2rem; flex-wrap:wrap; }
+  .auth-tab {
+    flex:1; min-width:120px; padding:.55rem .4rem; border-radius:10px; border:1.5px solid var(--border);
+    background:transparent; color:var(--muted); cursor:pointer; font-size:.8rem;
+    font-family:'DM Sans',sans-serif; transition:all .2s; text-align:center;
+  }
+  .auth-tab.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  label { display:block; font-size:.8rem; color:var(--muted); margin-bottom:.4rem; margin-top:1rem; font-weight:500; letter-spacing:.3px; }
+  input[type=text],input[type=email],input[type=password],input[type=tel],input[type=number],textarea,select {
+    width:100%; background:var(--surface2); border:1.5px solid var(--border);
+    border-radius:10px; padding:.7rem 1rem; color:var(--text); font-size:.95rem;
+    font-family:'DM Sans',sans-serif; outline:none; transition:border-color .2s;
+  }
+  input:focus,textarea:focus,select:focus { border-color:var(--accent); }
+  textarea { resize:vertical; min-height:80px; }
+  .btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:.5rem;
+    padding:.75rem 1.5rem; border-radius:12px; border:none; cursor:pointer;
+    font-size:.95rem; font-weight:600; font-family:'DM Sans',sans-serif;
+    transition:all .2s; width:100%; margin-top:1.2rem;
+  }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), #8b5cf6); color:#fff; }
+  .btn-primary:hover { opacity:.9; transform:translateY(-1px); }
+  .btn-admin { background: linear-gradient(135deg, var(--admin-color), #ff8fa3); color:#fff; }
+  .btn-admin:hover { opacity:.9; transform:translateY(-1px); }
+  .btn-outline { background:transparent; border:1.5px solid var(--border); color:var(--text); }
+  .btn-outline:hover { border-color:var(--accent); color:var(--accent); }
+  .btn-success { background: linear-gradient(135deg, var(--accent3), #00c97b); color:#111; }
+  .btn-danger { background: linear-gradient(135deg, #ff4444, #ff6584); color:#fff; }
+  .btn-sm { padding:.4rem .9rem; font-size:.8rem; width:auto; margin-top:0; }
+  .back-btn {
+    position:fixed; top:1.2rem; left:1.2rem; z-index:100;
+    background:var(--surface); border:1.5px solid var(--border);
+    border-radius:12px; padding:.5rem 1rem; cursor:pointer;
+    color:var(--muted); font-size:.85rem; display:flex; align-items:center; gap:.4rem;
+    font-family:'DM Sans',sans-serif; transition:all .2s;
+  }
+  .back-btn:hover { border-color:var(--accent); color:var(--text); }
+  .error-msg { background:rgba(255,68,68,.1); border:1px solid rgba(255,68,68,.3); border-radius:8px; padding:.6rem .9rem; font-size:.82rem; color:#ff6b6b; margin-top:.8rem; display:none; }
+  .success-msg { background:rgba(67,233,123,.1); border:1px solid rgba(67,233,123,.3); border-radius:8px; padding:.6rem .9rem; font-size:.82rem; color:var(--accent3); margin-top:.8rem; display:none; }
+
+  /* ── VERIFY CODE ── */
+  .code-inputs { display:flex; gap:.6rem; justify-content:center; margin:1rem 0; }
+  .code-inputs input { width:42px; text-align:center; font-size:1.4rem; font-weight:700; padding:.5rem .2rem; }
+  .verify-choice { display:flex; gap:.8rem; margin-top:1rem; }
+  .verify-btn {
+    flex:1; padding:.7rem; border-radius:10px; border:1.5px solid var(--border);
+    background:transparent; color:var(--muted); cursor:pointer;
+    font-family:'DM Sans',sans-serif; font-size:.85rem; transition:all .2s;
+    display:flex; align-items:center; justify-content:center; gap:.4rem;
+  }
+  .verify-btn.selected { border-color:var(--accent); color:var(--accent); background:rgba(108,99,255,.1); }
+
+  /* ── DASHBOARD ── */
+  .dashboard {
+    max-width:1100px; margin:0 auto; padding:2rem 1.5rem; padding-top:5rem;
+  }
+  .dash-header {
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:2rem; flex-wrap:wrap; gap:1rem;
+  }
+  .dash-header h2 { font-size:1.8rem; font-weight:800; }
+  .badge {
+    display:inline-flex; align-items:center; gap:.3rem;
+    padding:.3rem .8rem; border-radius:20px; font-size:.75rem; font-weight:600;
+  }
+  .badge-admin { background:rgba(255,101,132,.15); color:var(--admin-color); border:1px solid rgba(255,101,132,.3); }
+  .badge-user { background:rgba(108,99,255,.15); color:var(--user-color); border:1px solid rgba(108,99,255,.3); }
+  .badge-pending { background:rgba(255,193,7,.15); color:#ffc107; border:1px solid rgba(255,193,7,.3); }
+  .badge-progress { background:rgba(108,99,255,.15); color:#a78bfa; border:1px solid rgba(108,99,255,.3); }
+  .badge-done { background:rgba(67,233,123,.15); color:var(--accent3); border:1px solid rgba(67,233,123,.3); }
+  .stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:1rem; margin-bottom:2rem; }
+  .stat-card {
+    background:var(--surface); border:1.5px solid var(--border); border-radius:16px; padding:1.2rem;
+  }
+  .stat-card .num { font-size:2rem; font-weight:800; font-family:'Syne',sans-serif; }
+  .stat-card .lbl { font-size:.78rem; color:var(--muted); margin-top:.2rem; }
+  .orders-grid { display:grid; gap:1rem; }
+  .order-card {
+    background:var(--surface); border:1.5px solid var(--border); border-radius:16px; padding:1.5rem;
+    transition:border-color .2s;
+  }
+  .order-card:hover { border-color:var(--accent); }
+  .order-top { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-bottom:1rem; }
+  .order-user { font-weight:600; font-size:1rem; }
+  .order-email { font-size:.82rem; color:var(--muted); }
+  .order-desc { font-size:.88rem; color:var(--muted); margin-bottom:1rem; line-height:1.5; }
+  .order-imgs { display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:1rem; }
+  .order-img { width:60px; height:60px; object-fit:cover; border-radius:8px; border:1px solid var(--border); cursor:pointer; }
+  .order-actions { display:flex; gap:.6rem; flex-wrap:wrap; align-items:center; }
+  .complexity-badge { padding:.3rem .8rem; border-radius:8px; font-size:.75rem; font-weight:700; }
+  .complexity-1,.complexity-2 { background:rgba(67,233,123,.15); color:var(--accent3); }
+  .complexity-3 { background:rgba(255,193,7,.15); color:#ffc107; }
+  .complexity-4,.complexity-5 { background:rgba(255,68,68,.15); color:#ff6b6b; }
+  .date-input-row { display:flex; gap:.5rem; align-items:center; margin-top:.5rem; }
+  .date-input-row input { flex:1; }
+  .section-title { font-size:1.2rem; font-weight:700; margin-bottom:1rem; padding-bottom:.5rem; border-bottom:1px solid var(--border); }
+
+  /* ── NEW ORDER FORM ── */
+  .form-section { background:var(--surface); border:1.5px solid var(--border); border-radius:16px; padding:1.5rem; margin-bottom:1.5rem; }
+  .upload-area {
+    border:2px dashed var(--border); border-radius:12px; padding:2rem; text-align:center;
+    cursor:pointer; transition:border-color .2s; position:relative;
+  }
+  .upload-area:hover { border-color:var(--accent); }
+  .upload-area input[type=file] { position:absolute; inset:0; opacity:0; cursor:pointer; }
+  .preview-imgs { display:flex; gap:.5rem; flex-wrap:wrap; margin-top:1rem; }
+  .preview-imgs img { width:70px; height:70px; object-fit:cover; border-radius:8px; border:1px solid var(--border); }
+
+  /* ── STATUS TRACKER ── */
+  .status-track { display:flex; align-items:center; gap:0; margin:1.5rem 0; }
+  .step {
+    flex:1; text-align:center; position:relative;
+  }
+  .step::before {
+    content:''; position:absolute; top:16px; left:50%; width:100%; height:2px;
+    background:var(--border); z-index:0;
+  }
+  .step:last-child::before { display:none; }
+  .step-dot {
+    width:32px; height:32px; border-radius:50%; background:var(--surface2); border:2px solid var(--border);
+    display:flex; align-items:center; justify-content:center; font-size:.75rem;
+    margin:0 auto .5rem; position:relative; z-index:1;
+  }
+  .step.active .step-dot { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .step.done .step-dot { background:var(--accent3); border-color:var(--accent3); color:#111; }
+  .step.done::before { background:var(--accent3); }
+  .step-lbl { font-size:.72rem; color:var(--muted); }
+  .step.active .step-lbl { color:var(--text); font-weight:600; }
+
+  /* ── QR & RATING ── */
+  .qr-container { text-align:center; padding:1.5rem; }
+  #qr-div, #admin-qr-div { display:inline-block; background:#fff; padding:12px; border-radius:12px; }
+  .rating-stars { display:flex; gap:.5rem; justify-content:center; margin:1rem 0; }
+  .star { font-size:2rem; cursor:pointer; transition:transform .15s; opacity:.4; }
+  .star.active { opacity:1; transform:scale(1.15); }
+  .modal-overlay {
+    position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:500;
+    display:flex; align-items:center; justify-content:center; padding:1rem;
+    backdrop-filter:blur(4px);
+  }
+  .modal { background:var(--surface); border:1.5px solid var(--border); border-radius:20px; padding:2rem; max-width:500px; width:100%; position:relative; max-height:80vh; overflow-y:auto; }
+  .modal-close { position:absolute; top:1rem; right:1rem; background:none; border:none; color:var(--muted); font-size:1.4rem; cursor:pointer; }
+  .invoice-box { background:#fff; color:#111; padding:1.5rem; border-radius:12px; font-size:.82rem; line-height:1.7; }
+  .invoice-box h3 { font-family:'Syne',sans-serif; font-size:1.2rem; margin-bottom:.5rem; color:#111; }
+  .invoice-box table { width:100%; border-collapse:collapse; margin-top:.5rem; }
+  .invoice-box td,th { padding:.4rem .6rem; border-bottom:1px solid #eee; }
+  .invoice-box th { font-weight:700; font-size:.75rem; text-transform:uppercase; }
+  .notif-bar { background:rgba(108,99,255,.1); border:1px solid rgba(108,99,255,.3); border-radius:10px; padding:.7rem 1rem; font-size:.82rem; display:flex; align-items:center; gap:.5rem; margin-bottom:1rem; }
+  .empty-state { text-align:center; padding:4rem 2rem; color:var(--muted); }
+  .empty-state .icon { font-size:4rem; margin-bottom:1rem; opacity:.4; }
+
+  /* ── TABS ── */
+  .tabs { display:flex; gap:.5rem; margin-bottom:1.5rem; border-bottom:1px solid var(--border); padding-bottom:0; }
+  .tab-btn {
+    padding:.6rem 1.2rem; background:none; border:none; color:var(--muted);
+    cursor:pointer; font-size:.9rem; font-family:'DM Sans',sans-serif; font-weight:500;
+    border-bottom:2px solid transparent; margin-bottom:-1px; transition:all .2s;
+  }
+  .tab-btn.active { color:var(--accent); border-bottom-color:var(--accent); }
+
+  /* ── RESPONSIVE ── */
+  @media(max-width:500px) {
+    .landing-cards { grid-template-columns:1fr; }
+    .auth-box { padding:1.5rem; }
+    .dashboard { padding:1rem; padding-top:4.5rem; }
+    .stats-grid { grid-template-columns:1fr 1fr; }
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeIn { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:none} }
+  .fadeIn { animation:fadeIn .4s ease forwards; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  .spinner { width:20px; height:20px; border:2px solid rgba(255,255,255,.3); border-top-color:#fff; border-radius:50%; animation:spin .6s linear infinite; display:inline-block; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════ LANDING ═══════════════════ -->
+<div id="view-landing" class="view active">
+  <section id="landing">
+    <div class="bg-mesh"></div>
+    <div class="grain"></div>
+    <div class="landing-inner fadeIn">
+      <div class="logo-mark">⬡ WebCraft</div>
+      <h1 class="landing-title">Tu página web,<br><span>hecha a medida</span></h1>
+      <p class="landing-sub">Solicita el diseño y desarrollo de tu sitio web. Sube ejemplos, describe tu visión y nosotros la hacemos realidad.</p>
+      <div class="landing-cards">
+        <div class="portal-card user" onclick="goTo('view-user-auth')">
+          <span class="portal-icon">👤</span>
+          <h3>Soy Cliente</h3>
+          <p>Registra tu pedido y sigue el progreso de tu página web</p>
+        </div>
+        <div class="portal-card admin" onclick="goTo('view-admin-auth')">
+          <span class="portal-icon">🛡️</span>
+          <h3>Administrador</h3>
+          <p>Gestiona pedidos, asigna fechas y envía comprobantes</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ═══════════════════ USER AUTH ═══════════════════ -->
+<div id="view-user-auth" class="view">
+  <button class="back-btn" onclick="goTo('view-landing')">← Volver</button>
+  <div class="auth-container">
+    <div class="bg-mesh"></div>
+    <div class="auth-box fadeIn">
+      <h2>Portal Cliente</h2>
+      <p class="sub">Ingresa o crea tu cuenta para gestionar tus pedidos</p>
+      <div class="auth-tabs">
+        <button class="auth-tab active" onclick="switchTab(this,'tab-login')">Iniciar Sesión</button>
+        <button class="auth-tab" onclick="switchTab(this,'tab-register')">Registrarme</button>
+        <button class="auth-tab" onclick="switchTab(this,'tab-recover')">¿Olvidé contraseña?</button>
+      </div>
+
+      <!-- LOGIN -->
+      <div id="tab-login">
+        <label>Correo electrónico o usuario</label>
+        <input type="text" id="u-login-email" placeholder="tu@correo.com o usuario123">
+        <label>Contraseña</label>
+        <input type="password" id="u-login-pass" placeholder="••••••••">
+        <div class="error-msg" id="u-login-err"></div>
+        <button class="btn btn-primary" onclick="userLogin()">Ingresar →</button>
+        <p style="text-align:center;margin-top:.8rem;font-size:.82rem;color:var(--muted)">
+          ¿Olvidaste tu contraseña? <a href="#" onclick="switchTabByName('tab-recover')" style="color:var(--accent);text-decoration:none">Recupérala aquí</a>
+        </p>
+      </div>
+
+      <!-- REGISTER -->
+      <div id="tab-register" class="hidden">
+        <label>Nombre completo</label>
+        <input type="text" id="u-reg-name" placeholder="Tu nombre">
+        <label>Correo electrónico</label>
+        <input type="email" id="u-reg-email" placeholder="tu@correo.com">
+        <label>Número de celular (WhatsApp)</label>
+        <input type="tel" id="u-reg-phone" placeholder="+591 7XXXXXXX">
+        <label>Nombre de usuario</label>
+        <input type="text" id="u-reg-user" placeholder="usuario123">
+        <label>Contraseña</label>
+        <input type="password" id="u-reg-pass" placeholder="••••••••">
+        <div class="error-msg" id="u-reg-err"></div>
+        <div class="success-msg" id="u-reg-ok"></div>
+        <button class="btn btn-primary" onclick="userRegister()">Crear Cuenta →</button>
+      </div>
+
+      <!-- RECUPERAR CONTRASEÑA -->
+      <div id="tab-recover" class="hidden">
+
+        <!-- PASO R1: ingresar correo/usuario y elegir canal -->
+        <div id="recover-step-1">
+          <p style="font-size:.85rem;color:var(--muted);margin-bottom:.8rem">Ingresa tu correo o usuario registrado. Te enviaremos un código para restablecer tu contraseña.</p>
+          <label>Correo electrónico o usuario</label>
+          <input type="text" id="rec-identity" placeholder="tu@correo.com o usuario123">
+          <label>Enviar código de verificación por:</label>
+          <div class="verify-choice" style="margin-top:.4rem">
+            <button class="verify-btn selected" id="rvbtn-email" onclick="selectRecoverMethod('email')">📧 Correo</button>
+            <button class="verify-btn" id="rvbtn-wa" onclick="selectRecoverMethod('whatsapp')">💬 WhatsApp</button>
+          </div>
+          <div class="error-msg" id="rec-step1-err"></div>
+          <button class="btn btn-primary" onclick="recoverStep1()" style="margin-top:1rem">Enviar Código →</button>
+        </div>
+
+        <!-- PASO R2: código de verificación -->
+        <div id="recover-step-2" class="hidden">
+          <div class="notif-bar" id="rec-code-info" style="font-size:.82rem"></div>
+          <label>Código de 6 dígitos</label>
+          <div class="code-inputs">
+            <input type="text" maxlength="1" class="rci" oninput="nextRCI(this)">
+            <input type="text" maxlength="1" class="rci" oninput="nextRCI(this)">
+            <input type="text" maxlength="1" class="rci" oninput="nextRCI(this)">
+            <input type="text" maxlength="1" class="rci" oninput="nextRCI(this)">
+            <input type="text" maxlength="1" class="rci" oninput="nextRCI(this)">
+            <input type="text" maxlength="1" class="rci" oninput="nextRCI(this)">
+          </div>
+          <div class="error-msg" id="rec-code-err"></div>
+          <div class="success-msg" id="rec-code-ok"></div>
+          <button class="btn btn-primary" onclick="recoverStep2()">Verificar Código →</button>
+          <button class="btn btn-outline" onclick="recoverResend()" style="margin-top:.5rem;font-size:.82rem">Reenviar código</button>
+        </div>
+
+        <!-- PASO R3: nueva contraseña -->
+        <div id="recover-step-3" class="hidden">
+          <div class="success-msg" style="display:block;margin-bottom:.8rem">✅ Identidad verificada. Ahora establece tu nueva contraseña.</div>
+          <label>Nueva contraseña</label>
+          <input type="password" id="rec-new-pass" placeholder="Mínimo 6 caracteres">
+          <label>Confirmar nueva contraseña</label>
+          <input type="password" id="rec-confirm-pass" placeholder="Repite la contraseña">
+          <div class="error-msg" id="rec-pass-err"></div>
+          <div class="success-msg" id="rec-pass-ok"></div>
+          <button class="btn btn-primary" onclick="recoverStep3()">Cambiar Contraseña →</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ ADMIN AUTH ═══════════════════ -->
+<div id="view-admin-auth" class="view">
+  <button class="back-btn" onclick="goTo('view-landing')">← Volver</button>
+  <div class="auth-container">
+    <div class="bg-mesh"></div>
+    <div class="auth-box fadeIn" style="border-color:rgba(255,101,132,.3)">
+      <h2 style="color:var(--admin-color)">Acceso Admin</h2>
+      <p class="sub">Verificación de dos factores requerida</p>
+
+      <!-- PASO 1: credenciales -->
+      <div id="admin-step-1">
+        <label>Usuario admin</label>
+        <input type="text" id="a-user" placeholder="admin">
+        <label>Contraseña</label>
+        <input type="password" id="a-pass" placeholder="••••••••">
+        <label>Enviar código de verificación por:</label>
+        <div class="verify-choice">
+          <button class="verify-btn selected" id="vbtn-email" onclick="selectVerify('email')">📧 Correo</button>
+          <button class="verify-btn" id="vbtn-wa" onclick="selectVerify('whatsapp')">💬 WhatsApp</button>
+        </div>
+        <div class="error-msg" id="a-cred-err"></div>
+        <button class="btn btn-admin" onclick="adminStep1()">Enviar Código →</button>
+      </div>
+
+      <!-- PASO 2: código -->
+      <div id="admin-step-2" class="hidden">
+        <div class="notif-bar" id="a-code-info"></div>
+        <label>Ingresa el código de 6 dígitos</label>
+        <div class="code-inputs">
+          <input type="text" maxlength="1" class="ci" oninput="nextCI(this)">
+          <input type="text" maxlength="1" class="ci" oninput="nextCI(this)">
+          <input type="text" maxlength="1" class="ci" oninput="nextCI(this)">
+          <input type="text" maxlength="1" class="ci" oninput="nextCI(this)">
+          <input type="text" maxlength="1" class="ci" oninput="nextCI(this)">
+          <input type="text" maxlength="1" class="ci" oninput="nextCI(this)">
+        </div>
+        <div class="error-msg" id="a-code-err"></div>
+        <div class="success-msg" id="a-code-ok"></div>
+        <button class="btn btn-admin" onclick="adminVerifyCode()">Verificar →</button>
+        <button class="btn btn-outline" onclick="adminResend()" style="margin-top:.5rem">Reenviar código</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ USER DASHBOARD ═══════════════════ -->
+<div id="view-user-dash" class="view">
+  <button class="back-btn" onclick="userLogout()">⬡ Salir</button>
+  <div class="dashboard fadeIn">
+    <div class="dash-header">
+      <div>
+        <h2>Mis Pedidos</h2>
+        <p style="color:var(--muted);font-size:.85rem" id="u-welcome"></p>
+      </div>
+      <span class="badge badge-user">👤 Cliente</span>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="userTab(this,'u-tab-orders')">Mis Pedidos</button>
+      <button class="tab-btn" onclick="userTab(this,'u-tab-new')">+ Nuevo Pedido</button>
+    </div>
+
+    <!-- MIS PEDIDOS -->
+    <div id="u-tab-orders">
+      <div id="u-orders-list"></div>
+    </div>
+
+    <!-- NUEVO PEDIDO -->
+    <div id="u-tab-new" class="hidden">
+      <div class="form-section">
+        <div class="section-title">📋 Información del Proyecto</div>
+        <label>Nombre del proyecto / empresa</label>
+        <input type="text" id="np-name" placeholder="Ej: Restaurante El Sol">
+        <label>Tipo de página que deseas</label>
+        <select id="np-type">
+          <option value="">Selecciona...</option>
+          <option>Landing page / presentación</option>
+          <option>Tienda online / e-commerce</option>
+          <option>Blog / portal de noticias</option>
+          <option>Portafolio personal</option>
+          <option>Sistema / aplicación web</option>
+          <option>Otro</option>
+        </select>
+        <label>Descripción detallada de lo que necesitas</label>
+        <textarea id="np-desc" rows="5" placeholder="Describe tu visión: colores, secciones, funcionalidades, público objetivo..."></textarea>
+      </div>
+
+      <div class="form-section">
+        <div class="section-title">🖼️ Imágenes de Referencia</div>
+        <div class="upload-area" id="upload-area">
+          <input type="file" id="np-imgs" accept="image/*" multiple onchange="previewImgs(this)">
+          <div>📁 Arrastra imágenes o haz clic para seleccionar</div>
+          <div style="font-size:.8rem;color:var(--muted);margin-top:.3rem">Ejemplos de diseños que te gustan (máx. 5)</div>
+        </div>
+        <div class="preview-imgs" id="img-preview"></div>
+      </div>
+
+      <div class="error-msg" id="np-err"></div>
+      <div class="success-msg" id="np-ok"></div>
+      <button class="btn btn-primary" onclick="submitOrder()">✉️ Enviar Pedido</button>
+    </div>
+  </div>
+
+  <!-- RATING MODAL -->
+  <div class="modal-overlay hidden" id="rating-modal">
+    <div class="modal">
+      <button class="modal-close" onclick="closeModal('rating-modal')">✕</button>
+      <h3 style="font-family:'Syne',sans-serif;margin-bottom:.5rem">⭐ Evalúa el servicio</h3>
+      <p style="color:var(--muted);font-size:.85rem;margin-bottom:1rem">Tu opinión nos ayuda a mejorar. Califica del 1 al 5.</p>
+      <div class="rating-stars" id="rating-stars">
+        <span class="star" onclick="setRating(1)">★</span>
+        <span class="star" onclick="setRating(2)">★</span>
+        <span class="star" onclick="setRating(3)">★</span>
+        <span class="star" onclick="setRating(4)">★</span>
+        <span class="star" onclick="setRating(5)">★</span>
+      </div>
+      <label>Comentario (opcional)</label>
+      <textarea id="rating-comment" placeholder="¿Qué te pareció el servicio?"></textarea>
+      <div class="success-msg" id="rating-ok"></div>
+      <button class="btn btn-primary" onclick="submitRating()">Enviar Evaluación</button>
+    </div>
+  </div>
+
+  <!-- QR PAGO MODAL (usuario) -->
+  <div class="modal-overlay hidden" id="qr-payment-modal">
+    <div class="modal" style="text-align:center">
+      <button class="modal-close" onclick="closeModal('qr-payment-modal')">✕</button>
+      <h3 style="font-family:'Syne',sans-serif;margin-bottom:.5rem">💳 Pago del Pedido</h3>
+      <p style="color:var(--muted);font-size:.85rem;margin-bottom:1.2rem">Escanea el QR para realizar tu pago</p>
+      <div class="qr-container">
+        <img src="imagenes/cuenta.png" id="qr-payment-img" alt="QR de Pago" style="max-width:200px;border-radius:12px;border:4px solid var(--accent3)" onerror="showFallbackQR('qr-payment-img','qr-payment-div')">
+        <div id="qr-payment-div" class="hidden" style="display:inline-block;background:#fff;padding:12px;border-radius:12px"></div>
+      </div>
+      <p id="qr-price-info" style="font-size:.85rem;color:var(--muted);margin-top:1rem"></p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ ADMIN DASHBOARD ═══════════════════ -->
+<div id="view-admin-dash" class="view">
+  <button class="back-btn" onclick="adminLogout()">⬡ Salir</button>
+  <div class="dashboard fadeIn">
+    <div class="dash-header">
+      <div>
+        <h2>Panel Administrador</h2>
+        <p style="color:var(--muted);font-size:.85rem">Gestión de pedidos — WebCraft</p>
+      </div>
+      <span class="badge badge-admin">🛡️ Admin</span>
+    </div>
+
+    <div class="stats-grid" id="admin-stats"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="adminTab(this,'a-tab-orders')">📋 Pedidos</button>
+      <button class="tab-btn" onclick="adminTab(this,'a-tab-ratings')">⭐ Evaluaciones</button>
+    </div>
+
+    <div id="a-tab-orders">
+      <div id="admin-orders-list"></div>
+    </div>
+
+    <div id="a-tab-ratings" class="hidden">
+      <div id="admin-ratings-list"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: asignar fecha / enviar QR / factura -->
+  <div class="modal-overlay hidden" id="admin-order-modal">
+    <div class="modal">
+      <button class="modal-close" onclick="closeModal('admin-order-modal')">✕</button>
+      <h3 style="font-family:'Syne',sans-serif;margin-bottom:1rem" id="aom-title">Gestionar Pedido</h3>
+
+      <div id="aom-date-section">
+        <p style="font-size:.85rem;color:var(--muted);margin-bottom:.5rem">Asigna la fecha de entrega estimada según la complejidad:</p>
+        <label>Complejidad del proyecto</label>
+        <select id="aom-complexity">
+          <option value="1">1 — Muy simple (1-3 días)</option>
+          <option value="2">2 — Simple (3-7 días)</option>
+          <option value="3">3 — Moderado (1-2 semanas)</option>
+          <option value="4">4 — Complejo (2-4 semanas)</option>
+          <option value="5">5 — Muy complejo (+1 mes)</option>
+        </select>
+        <label>Fecha de entrega</label>
+        <input type="date" id="aom-date">
+        <label>Precio estimado (Bs.)</label>
+        <input type="number" id="aom-price" placeholder="Ej: 500">
+        <button class="btn btn-primary" onclick="saveOrderDate()" style="margin-top:1rem">💾 Guardar y Notificar Cliente</button>
+      </div>
+
+      <hr style="border-color:var(--border);margin:1.2rem 0">
+
+      <div id="aom-qr-section">
+        <p style="font-size:.85rem;color:var(--muted);margin-bottom:.5rem">Enviar QR de cobro al cliente via WhatsApp:</p>
+        <div class="qr-container">
+          <img src="imagenes/cuenta.png" id="admin-qr-img" alt="QR cuenta" style="max-width:150px;border-radius:8px" onerror="showFallbackQR('admin-qr-img','admin-qr-div')">
+          <div id="admin-qr-div" class="hidden"></div>
+        </div>
+        <button class="btn btn-success" onclick="sendQRWhatsApp()" style="margin-top:.8rem">📱 Enviar QR por WhatsApp</button>
+      </div>
+
+      <hr style="border-color:var(--border);margin:1.2rem 0">
+
+      <div>
+        <p style="font-size:.85rem;color:var(--muted);margin-bottom:.5rem">Marcar como completado y emitir factura:</p>
+        <button class="btn btn-success" onclick="markOrderComplete()">✅ Completar Pedido + Factura</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL FACTURA -->
+  <div class="modal-overlay hidden" id="invoice-modal">
+    <div class="modal">
+      <button class="modal-close" onclick="closeModal('invoice-modal')">✕</button>
+      <div class="invoice-box" id="invoice-content"></div>
+      <button class="btn btn-outline" onclick="printInvoice()" style="margin-top:1rem">🖨️ Imprimir Factura</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ QR GENERATOR ═══════════════════ -->
+<div id="view-qr" class="view">
+  <button class="back-btn" onclick="goTo('view-landing')">← Volver</button>
+  <div class="auth-container">
+    <div class="auth-box fadeIn" style="max-width:500px">
+      <h2>🔳 Generador QR</h2>
+      <p class="sub">Crea un código QR personalizado</p>
+      <label>Texto o URL para el QR</label>
+      <input type="text" id="qr-input" placeholder="https://tupagina.com o cualquier texto" oninput="generateQR()">
+      <div style="text-align:center;margin-top:1.5rem">
+        <div id="qr-div" style="display:inline-block;background:#fff;padding:16px;border-radius:12px;min-width:100px;min-height:100px"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ JS ═══════════════════ -->
+<script>
+// ─── EMAILJS CONFIG ───
+// 1. Crea cuenta gratis en emailjs.com
+// 2. Crea un servicio de correo (Gmail) y una plantilla
+// 3. Reemplaza los valores de abajo con los tuyos
+const EMAILJS_SERVICE  = 'service_webcraft';   // tu Service ID
+const EMAILJS_TEMPLATE = 'template_webcraft';  // tu Template ID
+const EMAILJS_PUBLIC   = 'TU_PUBLIC_KEY';      // tu Public Key
+
+// Inicializar EmailJS
+(function(){
+  if (typeof emailjs !== 'undefined') emailjs.init(EMAILJS_PUBLIC);
+})();
+
+// ─── STATE ───
+const ADMIN_USER = 'admin';
+const ADMIN_PASS = 'Admin2024!';
+const ADMIN_EMAIL = 'cpf.quispe.12673252@gmail.com';
+const ADMIN_PHONE = '+59169900029';
+const WA_BASE = 'https://wa.me/59169900029?text=';
+
+let currentUser = null;
+let adminVerifyMethod = 'email';
+let adminTempCode = '';
+let currentAdminOrderId = null;
+let currentRating = 0;
+let orderImagesB64 = [];
+
+// ─── RECOVER PASSWORD STATE ───
+let recoverMethod = 'email';     // 'email' | 'whatsapp'
+let recoverTempCode = '';        // código generado
+let recoverUserId = null;        // id del usuario a recuperar
+
+// ─── STORAGE HELPERS ───
+function getDB(key, def=[]) {
+  try { return JSON.parse(localStorage.getItem(key)) || def; } catch{ return def; }
+}
+function setDB(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+
+function getUsers() { return getDB('wc_users', []); }
+function saveUsers(u) { setDB('wc_users', u); }
+function getOrders() { return getDB('wc_orders', []); }
+function saveOrders(o) { setDB('wc_orders', o); }
+function getRatings() { return getDB('wc_ratings', []); }
+function saveRatings(r) { setDB('wc_ratings', r); }
+
+// ─── NAVIGATION ───
+function goTo(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ─── TABS ───
+function switchTab(btn, show) {
+  btn.parentElement.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  ['tab-login','tab-register','tab-recover'].forEach(id => {
+    const el = document.getElementById(id);
+    el && el.classList.toggle('hidden', id !== show);
+  });
+  // reset recover steps when opening recover tab
+  if (show === 'tab-recover') resetRecoverSteps();
+}
+function switchTabByName(tabId) {
+  const tabs = document.querySelectorAll('.auth-tab');
+  const names = ['tab-login','tab-register','tab-recover'];
+  const idx = names.indexOf(tabId);
+  if (idx >= 0 && tabs[idx]) switchTab(tabs[idx], tabId);
+}
+function userTab(btn, show) {
+  btn.parentElement.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  ['u-tab-orders','u-tab-new'].forEach(id => {
+    document.getElementById(id)?.classList.toggle('hidden', id !== show);
+  });
+  if (show === 'u-tab-orders') renderUserOrders();
+}
+function adminTab(btn, show) {
+  btn.parentElement.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  ['a-tab-orders','a-tab-ratings'].forEach(id => {
+    document.getElementById(id)?.classList.toggle('hidden', id !== show);
+  });
+  if (show === 'a-tab-ratings') renderAdminRatings();
+  else renderAdminOrders();
+}
+
+// ─── USER AUTH ───
+function userRegister() {
+  const name  = v('u-reg-name').trim();
+  const email = v('u-reg-email').trim().toLowerCase();
+  const phone = v('u-reg-phone').trim();
+  const user  = v('u-reg-user').trim();
+  const pass  = v('u-reg-pass');
+  const err   = document.getElementById('u-reg-err');
+  const ok    = document.getElementById('u-reg-ok');
+
+  if (!name||!email||!phone||!user||!pass) return showErr(err,'Completa todos los campos');
+  if (pass.length < 6) return showErr(err,'La contraseña debe tener al menos 6 caracteres');
+  const users = getUsers();
+  if (users.find(u => u.email===email||u.username===user)) return showErr(err,'El correo o usuario ya existe');
+
+  users.push({ id: uid(), name, email, phone, username: user, pass, created: now() });
+  saveUsers(users);
+  showOk(ok,'¡Cuenta creada! Ya puedes iniciar sesión');
+  err.style.display = 'none';
+}
+
+function userLogin() {
+  const email = v('u-login-email').trim().toLowerCase();
+  const pass  = v('u-login-pass');
+  const err   = document.getElementById('u-login-err');
+  const users = getUsers();
+  const user  = users.find(u => (u.email===email||u.username===email) && u.pass===pass);
+  if (!user) return showErr(err,'Correo/usuario o contraseña incorrectos');
+  currentUser = user;
+  document.getElementById('u-welcome').textContent = `Bienvenido/a, ${user.name} · ${user.email}`;
+  renderUserOrders();
+  goTo('view-user-dash');
+}
+function userLogout() { currentUser = null; goTo('view-landing'); }
+
+// ─── ADMIN AUTH ───
+function selectVerify(method) {
+  adminVerifyMethod = method;
+  document.getElementById('vbtn-email').classList.toggle('selected', method==='email');
+  document.getElementById('vbtn-wa').classList.toggle('selected', method==='whatsapp');
+}
+
+async function adminStep1() {
+  const user = v('a-user').trim();
+  const pass = v('a-pass');
+  const err  = document.getElementById('a-cred-err');
+  if (user !== ADMIN_USER || pass !== ADMIN_PASS) return showErr(err,'Credenciales incorrectas');
+
+  adminTempCode = Math.floor(100000 + Math.random() * 900000).toString();
+  const btn = document.querySelector('#admin-step-1 .btn-admin');
+  btn.innerHTML = '<span class="spinner"></span> Enviando...'; btn.disabled = true;
+
+  if (adminVerifyMethod === 'email') {
+    const sent = await sendEmailCode(ADMIN_EMAIL, adminTempCode, 'Administrador');
+    const info = document.getElementById('a-code-info');
+    if (sent) {
+      info.innerHTML = `📧 Código enviado a <b>${ADMIN_EMAIL}</b>. Revisa tu bandeja de entrada.`;
+    } else {
+      info.innerHTML = `📧 (Demo) Código enviado a ${ADMIN_EMAIL}: <b style="color:var(--accent3)">${adminTempCode}</b>`;
+    }
+  } else {
+    const waMsg = encodeURIComponent(`🔐 *WebCraft Admin* — Tu código de verificación es: *${adminTempCode}*\nVálido por 10 minutos.`);
+    window.open(`https://wa.me/${ADMIN_PHONE.replace(/\D/g,'')}?text=${waMsg}`, '_blank');
+    const info = document.getElementById('a-code-info');
+    info.innerHTML = `💬 Código enviado por WhatsApp al <b>${ADMIN_PHONE}</b>. Revisa tus mensajes.`;
+  }
+
+  btn.innerHTML = 'Enviar Código →'; btn.disabled = false;
+  document.getElementById('admin-step-2').classList.remove('hidden');
+  document.getElementById('admin-step-1').classList.add('hidden');
+}
+
+// ─── REAL EMAIL SENDING via EmailJS ───
+async function sendEmailCode(toEmail, code, recipientName) {
+  console.log(`[WebCraft] Código ${code} → ${toEmail}`);
+  try {
+    if (typeof emailjs !== 'undefined' && EMAILJS_PUBLIC !== 'TU_PUBLIC_KEY') {
+      await emailjs.send(EMAILJS_SERVICE, EMAILJS_TEMPLATE, {
+        to_email: toEmail,
+        to_name: recipientName || 'Usuario',
+        code: code,
+        message: `Tu código de verificación WebCraft es: ${code}\nVálido por 10 minutos.`
+      });
+      return true;
+    }
+  } catch(e) { console.warn('EmailJS error:', e); }
+  // Fallback: Apps Script
+  const APPS_URL = window.APPS_SCRIPT_URL || '';
+  if (APPS_URL) {
+    try {
+      await fetch(`${APPS_URL}?action=sendCode&to=${toEmail}&code=${code}&name=${encodeURIComponent(recipientName||'')}`);
+      return true;
+    } catch(e) { console.warn('Apps Script error:', e); }
+  }
+  return false; // modo demo — código visible en pantalla
+}
+
+// ─── RECOVER PASSWORD ───
+function resetRecoverSteps() {
+  ['recover-step-1','recover-step-2','recover-step-3'].forEach((id,i) => {
+    document.getElementById(id)?.classList.toggle('hidden', i !== 0);
+  });
+  document.querySelectorAll('.rci').forEach(i => i.value = '');
+  ['rec-step1-err','rec-code-err','rec-pass-err'].forEach(id => {
+    const el = document.getElementById(id); if(el) el.style.display='none';
+  });
+  recoverTempCode = ''; recoverUserId = null; recoverMethod = 'email';
+  selectRecoverMethod('email');
+}
+
+function selectRecoverMethod(method) {
+  recoverMethod = method;
+  document.getElementById('rvbtn-email')?.classList.toggle('selected', method==='email');
+  document.getElementById('rvbtn-wa')?.classList.toggle('selected', method==='whatsapp');
+}
+
+async function recoverStep1() {
+  const identity = v('rec-identity').trim().toLowerCase();
+  const err = document.getElementById('rec-step1-err');
+  if (!identity) return showErr(err, 'Ingresa tu correo electrónico o nombre de usuario');
+
+  const users = getUsers();
+  const user = users.find(u => u.email === identity || u.username === identity);
+  if (!user) return showErr(err, 'No encontramos una cuenta con ese correo o usuario');
+
+  recoverUserId = user.id;
+  recoverTempCode = Math.floor(100000 + Math.random() * 900000).toString();
+
+  const info = document.getElementById('rec-code-info');
+  const btn = document.querySelector('#recover-step-1 .btn-primary');
+  btn.innerHTML = '<span class="spinner"></span> Enviando...';
+  btn.disabled = true;
+
+  if (recoverMethod === 'email') {
+    const sent = await sendEmailCode(user.email, recoverTempCode, user.name);
+    if (sent) {
+      info.innerHTML = `📧 Código enviado a <b>${user.email}</b>. Revisa tu bandeja de entrada.`;
+    } else {
+      info.innerHTML = `📧 (Modo demo) Código para <b>${user.email}</b>: <b style="color:var(--accent3)">${recoverTempCode}</b>`;
+    }
+  } else {
+    // WhatsApp: abre enlace directo al número del usuario
+    const phone = user.phone.replace(/\D/g,'');
+    const waMsg = encodeURIComponent(
+      `🔐 *WebCraft — Recuperación de contraseña*\nTu código de verificación es: *${recoverTempCode}*\nVálido por 10 minutos.`
+    );
+    window.open(`https://wa.me/${phone}?text=${waMsg}`, '_blank');
+    info.innerHTML = `💬 Código enviado por WhatsApp al número <b>${user.phone}</b>. Revisa tus mensajes.`;
+  }
+
+  btn.innerHTML = 'Enviar Código →'; btn.disabled = false;
+  err.style.display = 'none';
+  document.getElementById('recover-step-1').classList.add('hidden');
+  document.getElementById('recover-step-2').classList.remove('hidden');
+  setTimeout(() => document.querySelector('.rci')?.focus(), 100);
+}
+
+async function recoverResend() {
+  recoverTempCode = Math.floor(100000 + Math.random() * 900000).toString();
+  const users = getUsers();
+  const user = users.find(u => u.id === recoverUserId);
+  if (!user) return;
+  const ok = document.getElementById('rec-code-ok');
+
+  if (recoverMethod === 'email') {
+    const sent = await sendEmailCode(user.email, recoverTempCode, user.name);
+    if (sent) showOk(ok, `Código reenviado a ${user.email}`);
+    else showOk(ok, `(Demo) Nuevo código: ${recoverTempCode}`);
+  } else {
+    const phone = user.phone.replace(/\D/g,'');
+    const waMsg = encodeURIComponent(`🔐 WebCraft — Nuevo código: *${recoverTempCode}*`);
+    window.open(`https://wa.me/${phone}?text=${waMsg}`, '_blank');
+    showOk(ok, `Código reenviado por WhatsApp al ${user.phone}`);
+  }
+}
+
+function recoverStep2() {
+  const inputs = Array.from(document.querySelectorAll('.rci'));
+  const code = inputs.map(i => i.value).join('');
+  const err = document.getElementById('rec-code-err');
+  if (code.length < 6) return showErr(err, 'Ingresa los 6 dígitos del código');
+  if (code !== recoverTempCode) return showErr(err, 'Código incorrecto. Verifica e intenta de nuevo');
+  err.style.display = 'none';
+  document.getElementById('recover-step-2').classList.add('hidden');
+  document.getElementById('recover-step-3').classList.remove('hidden');
+  document.getElementById('rec-new-pass').focus();
+}
+
+function recoverStep3() {
+  const newPass = v('rec-new-pass');
+  const confirm = v('rec-confirm-pass');
+  const err = document.getElementById('rec-pass-err');
+  const ok = document.getElementById('rec-pass-ok');
+  if (newPass.length < 6) return showErr(err, 'La contraseña debe tener al menos 6 caracteres');
+  if (newPass !== confirm) return showErr(err, 'Las contraseñas no coinciden');
+  const users = getUsers();
+  const user = users.find(u => u.id === recoverUserId);
+  if (!user) return showErr(err, 'Sesión expirada. Intenta nuevamente');
+  user.pass = newPass;
+  saveUsers(users);
+  err.style.display = 'none';
+  showOk(ok, '✅ Contraseña cambiada exitosamente. Ya puedes iniciar sesión.');
+  setTimeout(() => {
+    resetRecoverSteps();
+    switchTabByName('tab-login');
+  }, 2000);
+}
+
+function nextRCI(el) {
+  if (el.value.length === 1) {
+    const inputs = Array.from(document.querySelectorAll('.rci'));
+    const idx = inputs.indexOf(el);
+    if (idx < inputs.length - 1) inputs[idx+1].focus();
+    else recoverStep2(); // auto-verificar al completar
+  }
+}
+
+async function adminResend() {
+  adminTempCode = Math.floor(100000 + Math.random() * 900000).toString();
+  const ok = document.getElementById('a-code-ok');
+  if (adminVerifyMethod === 'email') {
+    const sent = await sendEmailCode(ADMIN_EMAIL, adminTempCode, 'Administrador');
+    if (sent) showOk(ok, `Código reenviado a ${ADMIN_EMAIL}`);
+    else showOk(ok, `(Demo) Nuevo código: ${adminTempCode}`);
+  } else {
+    const waMsg = encodeURIComponent(`🔐 WebCraft — Nuevo código: *${adminTempCode}*`);
+    window.open(`https://wa.me/${ADMIN_PHONE.replace(/\D/g,'')}?text=${waMsg}`, '_blank');
+    showOk(ok, `Código reenviado por WhatsApp al ${ADMIN_PHONE}`);
+  }
+}
+
+function adminVerifyCode() {
+  const inputs = document.querySelectorAll('.ci');
+  const code = Array.from(inputs).map(i=>i.value).join('');
+  const err = document.getElementById('a-code-err');
+  if (code !== adminTempCode) return showErr(err,'Código incorrecto');
+  renderAdminDash();
+  goTo('view-admin-dash');
+  // reset
+  document.getElementById('admin-step-1').classList.remove('hidden');
+  document.getElementById('admin-step-2').classList.add('hidden');
+  inputs.forEach(i=>i.value='');
+  v('a-user',''); v('a-pass','');
+}
+function adminLogout() { goTo('view-landing'); }
+
+function nextCI(el) {
+  if (el.value.length === 1) {
+    const inputs = Array.from(document.querySelectorAll('.ci'));
+    const idx = inputs.indexOf(el);
+    if (idx < inputs.length - 1) inputs[idx+1].focus();
+  }
+}
+
+// ─── ORDERS ───
+function submitOrder() {
+  const name = v('np-name').trim();
+  const type = v('np-type');
+  const desc = v('np-desc').trim();
+  const err = document.getElementById('np-err');
+  const ok = document.getElementById('np-ok');
+  if (!name||!type||!desc) return showErr(err,'Completa todos los campos requeridos');
+
+  const order = {
+    id: uid(),
+    userId: currentUser.id,
+    userName: currentUser.name,
+    userEmail: currentUser.email,
+    userPhone: currentUser.phone,
+    projectName: name,
+    projectType: type,
+    description: desc,
+    images: orderImagesB64.slice(0,5),
+    status: 'pending',
+    complexity: null,
+    deliveryDate: null,
+    price: null,
+    rating: null,
+    ratingComment: null,
+    created: now(),
+    updated: now()
+  };
+
+  const orders = getOrders();
+  orders.unshift(order);
+  saveOrders(orders);
+
+  // Notificación WhatsApp al admin
+  const msg = encodeURIComponent(
+    `🔔 *Nuevo pedido WebCraft*\n` +
+    `Cliente: ${currentUser.name}\n` +
+    `Email: ${currentUser.email}\n` +
+    `Tel: ${currentUser.phone}\n` +
+    `Proyecto: ${name} (${type})\n` +
+    `Descripción: ${desc.slice(0,100)}...`
+  );
+  window.open(`${WA_BASE}${msg}`, '_blank');
+
+  orderImagesB64 = [];
+  document.getElementById('img-preview').innerHTML = '';
+  ['np-name','np-desc'].forEach(id => v(id,''));
+  document.getElementById('np-type').value = '';
+
+  showOk(ok,'✅ Pedido enviado correctamente. Te notificaremos el avance.');
+  err.style.display = 'none';
+
+  setTimeout(() => {
+    userTab(document.querySelectorAll('.tab-btn')[0], 'u-tab-orders');
+  }, 1500);
+}
+
+function previewImgs(input) {
+  const preview = document.getElementById('img-preview');
+  preview.innerHTML = '';
+  orderImagesB64 = [];
+  const files = Array.from(input.files).slice(0,5);
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      orderImagesB64.push(e.target.result);
+      const img = document.createElement('img');
+      img.src = e.target.result;
+      preview.appendChild(img);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// ─── USER DASHBOARD ───
+const STATUS_LABELS = {
+  pending: { label:'Recibido', color:'badge-pending' },
+  review: { label:'En revisión', color:'badge-progress' },
+  inprogress: { label:'En desarrollo', color:'badge-progress' },
+  review2: { label:'Revisión final', color:'badge-progress' },
+  delivered: { label:'Entregado', color:'badge-done' },
+  complete: { label:'Completado', color:'badge-done' }
+};
+const STATUS_STEPS = ['pending','review','inprogress','review2','delivered','complete'];
+
+function renderUserOrders() {
+  const list = document.getElementById('u-orders-list');
+  const orders = getOrders().filter(o => o.userId === currentUser?.id);
+  if (!orders.length) {
+    list.innerHTML = `<div class="empty-state"><div class="icon">📭</div><p>Aún no tienes pedidos. ¡Crea uno nuevo!</p></div>`;
+    return;
+  }
+  list.innerHTML = orders.map(o => {
+    const s = STATUS_LABELS[o.status] || STATUS_LABELS.pending;
+    const stepIdx = STATUS_STEPS.indexOf(o.status);
+    const steps = [
+      {n:'📥',l:'Recibido'},{n:'🔍',l:'Revisión'},{n:'⚙️',l:'Desarrollo'},
+      {n:'✅',l:'Rev. Final'},{n:'🚀',l:'Entregado'},{n:'🎉',l:'Completo'}
+    ];
+    const stepsHtml = steps.map((st,i)=>`
+      <div class="step ${i<stepIdx?'done':''} ${i===stepIdx?'active':''}">
+        <div class="step-dot">${st.n}</div>
+        <div class="step-lbl">${st.l}</div>
+      </div>`).join('');
+
+    const hasQR = o.price && (o.status==='delivered'||o.status==='complete');
+    const needRating = o.status==='complete' && !o.rating;
+    const hasRating = o.rating;
+
+    return `<div class="order-card">
+      <div class="order-top">
+        <div>
+          <div class="order-user">📁 ${o.projectName}</div>
+          <div class="order-email">${o.projectType}</div>
+          <div class="order-email">Creado: ${o.created}</div>
+          ${o.deliveryDate?`<div class="order-email">📅 Entrega estimada: <strong style="color:var(--accent3)">${o.deliveryDate}</strong></div>`:''}
+          ${o.price?`<div class="order-email">💰 Precio: <strong>Bs. ${o.price}</strong></div>`:''}
+        </div>
+        <span class="badge ${s.color}">${s.label}</span>
+      </div>
+      <div class="status-track">${stepsHtml}</div>
+      <div class="order-desc">${o.description.slice(0,200)}${o.description.length>200?'...':''}</div>
+      ${o.images?.length?`<div class="order-imgs">${o.images.map(img=>`<img src="${img}" class="order-img">`).join('')}</div>`:''}
+      <div class="order-actions">
+        ${hasQR?`<button class="btn btn-sm btn-success" onclick="showPaymentQR('${o.id}')">💳 Ver QR de Pago</button>`:''}
+        ${needRating?`<button class="btn btn-sm" style="background:linear-gradient(135deg,#ffc107,#ff9800);color:#111" onclick="openRating('${o.id}')">⭐ Evaluar Servicio</button>`:''}
+        ${hasRating?`<span style="color:#ffc107;font-size:.82rem">⭐ Calificado: ${o.rating}/5</span>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function showPaymentQR(orderId) {
+  const order = getOrders().find(o=>o.id===orderId);
+  document.getElementById('qr-price-info').textContent = order?.price ? `Total a pagar: Bs. ${order.price}` : '';
+  document.getElementById('qr-payment-modal').classList.remove('hidden');
+}
+
+function openRating(orderId) {
+  currentAdminOrderId = orderId; // reuse variable
+  currentRating = 0;
+  document.querySelectorAll('.star').forEach(s=>s.classList.remove('active'));
+  document.getElementById('rating-comment').value = '';
+  document.getElementById('rating-ok').style.display = 'none';
+  document.getElementById('rating-modal').classList.remove('hidden');
+}
+
+function setRating(val) {
+  currentRating = val;
+  document.querySelectorAll('.star').forEach((s,i) => s.classList.toggle('active', i < val));
+}
+
+function submitRating() {
+  if (!currentRating) return;
+  const comment = v('rating-comment');
+  const orders = getOrders();
+  const order = orders.find(o=>o.id===currentAdminOrderId);
+  if (order) { order.rating = currentRating; order.ratingComment = comment; }
+  saveOrders(orders);
+  const ratings = getRatings();
+  ratings.push({ orderId: currentAdminOrderId, userId: currentUser.id, userName: currentUser.name, rating: currentRating, comment, date: now() });
+  saveRatings(ratings);
+  showOk(document.getElementById('rating-ok'),'¡Gracias por tu evaluación!');
+  setTimeout(()=>{ closeModal('rating-modal'); renderUserOrders(); }, 1500);
+}
+
+// ─── ADMIN DASHBOARD ───
+function renderAdminDash() {
+  const orders = getOrders();
+  const pending = orders.filter(o=>o.status==='pending').length;
+  const progress = orders.filter(o=>['review','inprogress','review2'].includes(o.status)).length;
+  const done = orders.filter(o=>['delivered','complete'].includes(o.status)).length;
+  const avgRating = orders.filter(o=>o.rating).reduce((a,o)=>a+o.rating,0) / (orders.filter(o=>o.rating).length||1);
+
+  document.getElementById('admin-stats').innerHTML = `
+    <div class="stat-card"><div class="num" style="color:#ffc107">${pending}</div><div class="lbl">Pendientes</div></div>
+    <div class="stat-card"><div class="num" style="color:var(--accent)">${progress}</div><div class="lbl">En progreso</div></div>
+    <div class="stat-card"><div class="num" style="color:var(--accent3)">${done}</div><div class="lbl">Completados</div></div>
+    <div class="stat-card"><div class="num" style="color:#ffc107">${avgRating.toFixed(1)}★</div><div class="lbl">Calificación prom.</div></div>
+  `;
+  renderAdminOrders();
+}
+
+function renderAdminOrders() {
+  const list = document.getElementById('admin-orders-list');
+  const orders = getOrders();
+  if (!orders.length) {
+    list.innerHTML = `<div class="empty-state"><div class="icon">📭</div><p>No hay pedidos todavía</p></div>`;
+    return;
+  }
+
+  const STATUS_OPTS = [
+    {v:'pending',l:'Recibido'},
+    {v:'review',l:'En revisión'},
+    {v:'inprogress',l:'En desarrollo'},
+    {v:'review2',l:'Revisión final'},
+    {v:'delivered',l:'Entregado'},
+    {v:'complete',l:'Completado'}
+  ];
+
+  list.innerHTML = orders.map(o => {
+    const s = STATUS_LABELS[o.status] || STATUS_LABELS.pending;
+    const cx = o.complexity;
+    const opts = STATUS_OPTS.map(opt=>`<option value="${opt.v}" ${o.status===opt.v?'selected':''}>${opt.l}</option>`).join('');
+    return `<div class="order-card">
+      <div class="order-top">
+        <div>
+          <div class="order-user">📁 ${o.projectName}</div>
+          <div class="order-email">👤 ${o.userName} · ${o.userEmail} · ${o.userPhone}</div>
+          <div class="order-email">📂 ${o.projectType}</div>
+          <div class="order-email">🕐 ${o.created}</div>
+          ${o.deliveryDate?`<div class="order-email">📅 Entrega: <strong style="color:var(--accent3)">${o.deliveryDate}</strong></div>`:''}
+          ${o.price?`<div class="order-email">💰 Bs. ${o.price}</div>`:''}
+          ${o.rating?`<div class="order-email">⭐ Evaluación: ${o.rating}/5 — "${o.ratingComment||''}"</div>`:''}
+        </div>
+        <div style="text-align:right;display:flex;flex-direction:column;gap:.5rem;align-items:flex-end">
+          <span class="badge ${s.color}">${s.label}</span>
+          ${cx?`<span class="complexity-badge complexity-${cx}">Complejidad: ${cx}</span>`:''}
+        </div>
+      </div>
+      <div class="order-desc">${o.description}</div>
+      ${o.images?.length?`<div class="order-imgs">${o.images.map(img=>`<img src="${img}" class="order-img">`).join('')}</div>`:''}
+      <div class="order-actions" style="margin-top:.8rem">
+        <select style="background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;padding:.35rem .6rem;color:var(--text);font-family:'DM Sans',sans-serif;font-size:.82rem;margin-top:0" onchange="updateStatus('${o.id}',this.value)">
+          ${opts}
+        </select>
+        <button class="btn btn-sm btn-primary" onclick="openAdminModal('${o.id}')">⚙️ Gestionar</button>
+        <button class="btn btn-sm btn-success" onclick="openInvoice('${o.id}')">🧾 Factura</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updateStatus(orderId, status) {
+  const orders = getOrders();
+  const o = orders.find(x=>x.id===orderId);
+  if (o) { o.status = status; o.updated = now(); }
+  saveOrders(orders);
+  renderAdminOrders();
+  renderAdminDash();
+}
+
+function openAdminModal(orderId) {
+  currentAdminOrderId = orderId;
+  const o = getOrders().find(x=>x.id===orderId);
+  document.getElementById('aom-title').textContent = `Gestionar: ${o.projectName}`;
+  if (o.deliveryDate) document.getElementById('aom-date').value = o.deliveryDate;
+  if (o.price) document.getElementById('aom-price').value = o.price;
+  if (o.complexity) document.getElementById('aom-complexity').value = o.complexity;
+  document.getElementById('admin-order-modal').classList.remove('hidden');
+  // fallback QR
+  setTimeout(()=>showFallbackQR('admin-qr-img','admin-qr-div'), 300);
+}
+
+function saveOrderDate() {
+  const date = v('aom-date');
+  const price = v('aom-price');
+  const complexity = v('aom-complexity');
+  if (!date) return alert('Selecciona una fecha de entrega');
+  const orders = getOrders();
+  const o = orders.find(x=>x.id===currentAdminOrderId);
+  if (o) {
+    o.deliveryDate = date; o.price = price; o.complexity = complexity;
+    o.status = o.status==='pending' ? 'review' : o.status;
+    o.updated = now();
+  }
+  saveOrders(orders);
+
+  // WhatsApp al cliente
+  const msg = encodeURIComponent(
+    `📅 *WebCraft — Actualización de tu pedido*\n` +
+    `Proyecto: ${o.projectName}\n` +
+    `Estado: En revisión / Desarrollo\n` +
+    `Fecha de entrega estimada: ${date}\n` +
+    `Precio: Bs. ${price}\n\n` +
+    `¡Estamos trabajando en tu página!`
+  );
+  const phone = o.userPhone.replace(/\D/g,'');
+  window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
+  closeModal('admin-order-modal');
+  renderAdminOrders();
+  renderAdminDash();
+}
+
+function sendQRWhatsApp() {
+  const o = getOrders().find(x=>x.id===currentAdminOrderId);
+  const msg = encodeURIComponent(
+    `💳 *WebCraft — QR de Pago*\n` +
+    `Proyecto: ${o.projectName}\n` +
+    `Total: Bs. ${o.price||'a confirmar'}\n\n` +
+    `Escanea el QR adjunto para realizar tu pago.\n` +
+    `Envíanos el comprobante una vez realizado.`
+  );
+  const phone = (o.userPhone||ADMIN_PHONE).replace(/\D/g,'');
+  window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
+}
+
+function markOrderComplete() {
+  const orders = getOrders();
+  const o = orders.find(x=>x.id===currentAdminOrderId);
+  if (o) { o.status = 'complete'; o.updated = now(); }
+  saveOrders(orders);
+
+  // WhatsApp al cliente
+  const msg = encodeURIComponent(
+    `🎉 *WebCraft — ¡Tu página web está lista!*\n` +
+    `Proyecto: ${o.projectName}\n\n` +
+    `Tu proyecto ha sido completado. Por favor realiza el pago con el QR que te enviamos.\n` +
+    `¡Gracias por confiar en WebCraft!`
+  );
+  const phone = (o.userPhone||ADMIN_PHONE).replace(/\D/g,'');
+  window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
+
+  closeModal('admin-order-modal');
+  openInvoice(currentAdminOrderId);
+  renderAdminOrders();
+  renderAdminDash();
+}
+
+function openInvoice(orderId) {
+  const o = getOrders().find(x=>x.id===orderId);
+  const inv = document.getElementById('invoice-content');
+  const invNum = `WC-${orderId.slice(-6).toUpperCase()}`;
+  inv.innerHTML = `
+    <h3>⬡ WebCraft</h3>
+    <p style="color:#666;font-size:.78rem">Desarrollo de páginas web profesionales</p>
+    <hr style="border-color:#eee;margin:.8rem 0">
+    <strong>FACTURA N° ${invNum}</strong><br>
+    Fecha: ${now()}<br>
+    <hr style="border-color:#eee;margin:.8rem 0">
+    <strong>Cliente:</strong><br>
+    ${o.userName}<br>
+    ${o.userEmail}<br>
+    ${o.userPhone}
+    <hr style="border-color:#eee;margin:.8rem 0">
+    <table>
+      <tr><th>Descripción</th><th>Monto</th></tr>
+      <tr><td>Desarrollo web: ${o.projectName}</td><td>Bs. ${o.price||0}</td></tr>
+      <tr><td>Tipo: ${o.projectType}</td><td></td></tr>
+    </table>
+    <hr style="border-color:#eee;margin:.8rem 0">
+    <div style="text-align:right"><strong>TOTAL: Bs. ${o.price||0}</strong></div>
+    <hr style="border-color:#eee;margin:.8rem 0">
+    <p style="font-size:.72rem;color:#999;text-align:center">WebCraft · ${ADMIN_EMAIL} · ${ADMIN_PHONE}</p>
+  `;
+  document.getElementById('invoice-modal').classList.remove('hidden');
+}
+
+function printInvoice() {
+  const content = document.getElementById('invoice-content').innerHTML;
+  const win = window.open('','_blank');
+  win.document.write(`<html><head><title>Factura</title><style>body{font-family:sans-serif;padding:2rem;max-width:500px;margin:auto}table{width:100%;border-collapse:collapse}td,th{padding:.4rem;border-bottom:1px solid #eee}</style></head><body>${content}</body></html>`);
+  win.print();
+}
+
+function renderAdminRatings() {
+  const ratings = getRatings();
+  const list = document.getElementById('admin-ratings-list');
+  if (!ratings.length) {
+    list.innerHTML = `<div class="empty-state"><div class="icon">⭐</div><p>Aún no hay evaluaciones</p></div>`;
+    return;
+  }
+  list.innerHTML = ratings.map(r=>`
+    <div class="order-card">
+      <div class="order-top">
+        <div><div class="order-user">${r.userName}</div><div class="order-email">${r.date}</div></div>
+        <div style="font-size:1.5rem">
+          ${'★'.repeat(r.rating)}${'☆'.repeat(5-r.rating)}
+        </div>
+      </div>
+      ${r.comment?`<div class="order-desc">"${r.comment}"</div>`:''}
+    </div>`).join('');
+}
+
+// ─── QR GENERATOR ───
+let qrInstance = null;
+function generateQR() {
+  const val = v('qr-input').trim();
+  const div = document.getElementById('qr-div');
+  div.innerHTML = '';
+  if (!val) return;
+  if (qrInstance) { qrInstance = null; }
+  qrInstance = new QRCode(div, { text: val, width:180, height:180, correctLevel:QRCode.CorrectLevel.H });
+}
+
+function showFallbackQR(imgId, divId) {
+  const img = document.getElementById(imgId);
+  const div = document.getElementById(divId);
+  if (!img || !div) return;
+  img.onerror = function(){
+    img.style.display = 'none';
+    div.classList.remove('hidden');
+    div.innerHTML = '';
+    new QRCode(div, {
+      text: `WebCraft Pago — ${ADMIN_EMAIL}`,
+      width:150, height:150, correctLevel:QRCode.CorrectLevel.H
+    });
+  };
+}
+
+// ─── MODALS ───
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+// ─── UTILS ───
+function v(id, set) {
+  const el = document.getElementById(id);
+  if (!el) return '';
+  if (set !== undefined) { el.value = set; return; }
+  return el.value;
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+function now() { return new Date().toLocaleDateString('es-BO',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}); }
+function showErr(el, msg) { el.textContent = msg; el.style.display = 'block'; }
+function showOk(el, msg) { el.textContent = msg; el.style.display = 'block'; }
+
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.add('hidden');
+  });
+});
+
+if (location.search.includes('qr')) goTo('view-qr');
+</script>
+
+</body>
+</html>
